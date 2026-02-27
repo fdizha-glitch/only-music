@@ -1,0 +1,15 @@
+Package: ytfzf-web
+Version: 1.0.0
+Section: video
+Priority: optional
+Architecture: all
+Depends: nodejs (>= 18), ffmpeg, xdg-utils
+Recommends: mpv, ytfzf, fzf
+Suggests: yt-dlp
+Maintainer: ytfzf-web <noreply@localhost>
+Description: Local web UI wrapper for ytfzf
+ A local-only browser-based interface for searching, playing, and
+ downloading videos via ytfzf and yt-dlp. Streams video in-browser
+ using ffmpeg transcoding. Supports mpv for external playback.
+ .
+ Download only content you own or have permission to download.

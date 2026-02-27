@@ -1,0 +1,11 @@
+#!/bin/bash
+set -e
+
+# Stop the service if running (user service — best-effort)
+if systemctl --user is-active ytfzf-web &>/dev/null; then
+    echo "ytfzf-web: stopping service..."
+    systemctl --user stop ytfzf-web || true
+fi
+
+# Kill any background instances launched by the launcher script
+pkill -f "node /usr/lib/ytfzf-web/server/dist/index.js" 2>/dev/null || true

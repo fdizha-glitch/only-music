@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=YTFZF Web
+GenericName=Video Search and Player
+Comment=Search, play, and download videos locally via ytfzf
+Exec=/usr/bin/ytfzf-web
+Icon=ytfzf-web
+Terminal=false
+Categories=AudioVideo;
+Keywords=video;youtube;ytfzf;search;player;stream;download;
+StartupNotify=true

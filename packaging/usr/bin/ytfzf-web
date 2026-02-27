@@ -1,0 +1,56 @@
+#!/bin/bash
+# ytfzf-web launcher — starts the server if needed, then opens the browser.
+
+APP_DIR=/usr/lib/ytfzf-web
+LOG_DIR="${HOME}/.local/share/ytfzf-web"
+PID_FILE="${LOG_DIR}/server.pid"
+PORT="${YTFZF_WEB_PORT:-3001}"
+URL="http://localhost:${PORT}"
+
+mkdir -p "${LOG_DIR}"
+
+is_running() {
+    [ -f "${PID_FILE}" ] && kill -0 "$(cat "${PID_FILE}")" 2>/dev/null
+}
+
+is_port_ready() {
+    exec 3<>"/dev/tcp/127.0.0.1/${PORT}" 2>/dev/null || return 1
+    exec 3>&-
+    exec 3<&-
+    return 0
+}
+
+wait_ready() {
+    local tries=0
+    while [ $tries -lt 30 ]; do
+        if is_port_ready; then
+            return 0
+        fi
+        sleep 0.5
+        tries=$((tries + 1))
+    done
+    return 1
+}
+
+if ! is_running; then
+    echo "Starting ytfzf-web server..."
+    NODE_ENV=production PORT="${PORT}" \
+        node "${APP_DIR}/server/dist/index.js" \
+        >> "${LOG_DIR}/server.log" 2>&1 &
+    echo $! > "${PID_FILE}"
+
+    if ! wait_ready; then
+        echo "Server did not start. Check logs: ${LOG_DIR}/server.log"
+        exit 1
+    fi
+    echo "Server started on ${URL}"
+fi
+
+# Open in default browser
+if command -v xdg-open &>/dev/null; then
+    xdg-open "${URL}"
+elif command -v sensible-browser &>/dev/null; then
+    sensible-browser "${URL}"
+else
+    echo "Open ${URL} in your browser."
+fi
