@@ -18,12 +18,46 @@ mkdir -p "${MACOS_DIR}" "${RES_DIR}"
 if [[ -f "${ICON_SRC}" ]]; then
   ICONSET_DIR="$(mktemp -d)/AppIcon.iconset"
   mkdir -p "${ICONSET_DIR}"
+  # The original web icon has generous outer padding. Crop it for the Mac
+  # only, keeping the existing branding and web/mobile artwork unchanged.
+  # This makes the rounded icon tile occupy roughly 82% of the 1024px canvas.
+  MAC_ICON_SRC="$(dirname "${ICONSET_DIR}")/mac-icon.png"
+  sips -z 1024 1024 "${ICON_SRC}" --out "${MAC_ICON_SRC}" >/dev/null
+  sips -c 864 864 "${MAC_ICON_SRC}" >/dev/null
+  sips -z 1024 1024 "${MAC_ICON_SRC}" >/dev/null
   for size in 16 32 128 256 512; do
-    sips -s format png -z "${size}" "${size}" "${ICON_SRC}" --out "${ICONSET_DIR}/icon_${size}x${size}.png" >/dev/null
+    sips -s format png -z "${size}" "${size}" "${MAC_ICON_SRC}" --out "${ICONSET_DIR}/icon_${size}x${size}.png" >/dev/null
     double=$((size * 2))
-    sips -s format png -z "${double}" "${double}" "${ICON_SRC}" --out "${ICONSET_DIR}/icon_${size}x${size}@2x.png" >/dev/null
+    sips -s format png -z "${double}" "${double}" "${MAC_ICON_SRC}" --out "${ICONSET_DIR}/icon_${size}x${size}@2x.png" >/dev/null
   done
-  iconutil -c icns "${ICONSET_DIR}" -o "${RES_DIR}/AppIcon.icns"
+  # Prefer Apple's compiler; use PNG-backed ICNS chunks when iconutil is unavailable or fails.
+  if ! iconutil -c icns "${ICONSET_DIR}" -o "${RES_DIR}/AppIcon.icns"; then
+    node - "${ICONSET_DIR}" "${RES_DIR}/AppIcon.icns" <<'ICNS_FALLBACK'
+const fs = require('node:fs');
+const path = require('node:path');
+const [iconset, output] = process.argv.slice(2);
+const sizes = {
+  icp4: 'icon_16x16.png', icp5: 'icon_32x32.png',
+  icp6: 'icon_32x32@2x.png', ic07: 'icon_128x128.png',
+  ic08: 'icon_256x256.png', ic09: 'icon_512x512.png',
+  ic10: 'icon_512x512@2x.png', ic11: 'icon_16x16@2x.png',
+  ic12: 'icon_32x32@2x.png', ic13: 'icon_128x128@2x.png',
+  ic14: 'icon_256x256@2x.png',
+};
+function header(type, length) {
+  const bytes = Buffer.alloc(8);
+  bytes.write(type, 0, 'ascii');
+  bytes.writeUInt32BE(length, 4);
+  return bytes;
+}
+const chunks = Object.entries(sizes).map(([type, filename]) => {
+  const png = fs.readFileSync(path.join(iconset, filename));
+  return Buffer.concat([header(type, png.length + 8), png]);
+});
+const length = 8 + chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+fs.writeFileSync(output, Buffer.concat([header('icns', length), ...chunks]));
+ICNS_FALLBACK
+  fi
   rm -rf "$(dirname "${ICONSET_DIR}")"
 fi
 
