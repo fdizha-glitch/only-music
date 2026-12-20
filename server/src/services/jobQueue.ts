@@ -17,7 +17,7 @@ import { validateFormat } from '../utils/validation';
 import type { Job, JobStatus } from '../../../shared/types';
 
 const MAX_CONCURRENT = parseInt(process.env.MAX_CONCURRENT_DOWNLOADS ?? '2', 10);
-const HISTORY_FILE = path.join(os.homedir(), '.ytfzf-web-history.json');
+const HISTORY_FILE = path.join(os.homedir(), '.only-music-history.json');
 const MAX_LOG_LINES = 200;
 const MAX_HISTORY = 100;
 
@@ -173,7 +173,7 @@ class JobQueue {
   }
 
   private resolveOutputDir(): string {
-    const raw = process.env.DOWNLOAD_DIR ?? '~/Downloads/ytfzf-web';
+    const raw = process.env.DOWNLOAD_DIR ?? '~/Downloads/only-music';
     const expanded = raw.startsWith('~/') ? path.join(os.homedir(), raw.slice(2)) : raw;
     fs.mkdirSync(expanded, { recursive: true });
     return expanded;

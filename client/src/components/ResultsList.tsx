@@ -3,18 +3,24 @@ import type { VideoResult } from 'shared/types';
 
 interface Props {
   results: VideoResult[];
+  currentUrl?: string;
+  isPlaying?: boolean;
   onPlay: (video: VideoResult) => void;
+  onLaunchMpv: (video: VideoResult) => void;
   onDownload: (video: VideoResult) => void;
 }
 
-export function ResultsList({ results, onPlay, onDownload }: Props) {
+export function ResultsList({
+  results,
+  currentUrl,
+  isPlaying,
+  onPlay,
+  onLaunchMpv,
+  onDownload,
+}: Props) {
   const [downloadConfirm, setDownloadConfirm] = useState<string | null>(null);
 
   if (results.length === 0) return null;
-
-  const handleDownloadClick = (video: VideoResult) => {
-    setDownloadConfirm(video.id);
-  };
 
   const handleDownloadConfirm = (video: VideoResult) => {
     setDownloadConfirm(null);
@@ -22,94 +28,94 @@ export function ResultsList({ results, onPlay, onDownload }: Props) {
   };
 
   return (
-    <>
-      {results.map(video => (
-        <div key={video.id} className="result-card">
-          {/* Thumbnail */}
-          {video.thumbnail ? (
-            <img
-              src={video.thumbnail}
-              alt=""
-              className="result-thumb"
-              loading="lazy"
-              onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-            />
-          ) : (
-            <div className="result-thumb-placeholder" aria-hidden>▶</div>
-          )}
+    <div className="track-list">
+      {results.map((track, idx) => {
+        const active = currentUrl === track.url;
+        return (
+          <div key={track.id} className={`track-row${active ? ' active' : ''}`}>
+            <button
+              className="track-play-btn"
+              onClick={() => onPlay(track)}
+              title={active && isPlaying ? 'Pause' : 'Play audio'}
+              aria-label={`Play ${track.title}`}
+            >
+              {active && isPlaying ? (
+                <span className="mini-eq" aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              ) : (
+                <span className="track-num">{idx + 1}</span>
+              )}
+              <span className="track-play-glyph" aria-hidden>▶</span>
+            </button>
 
-          {/* Info */}
-          <div className="result-info">
-            <div className="result-title" title={video.title}>{video.title}</div>
-            <div className="result-meta">
-              {video.channel && <span>{video.channel}</span>}
-              {video.duration && <span> · {video.duration}</span>}
-              {video.views && <span> · {video.views}</span>}
-              {video.filesizeBytes && <span> · {formatBytes(video.filesizeBytes)}</span>}
+            <div className="track-art">
+              {track.thumbnail ? (
+                <img
+                  src={track.thumbnail}
+                  alt=""
+                  loading="lazy"
+                  onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+              ) : (
+                <span>♫</span>
+              )}
             </div>
 
-            {/* Download confirmation inline */}
-            {downloadConfirm === video.id ? (
-              <div style={{ background: 'var(--surface2)', borderRadius: 6, padding: '8px', marginTop: 4 }}>
-                <div style={{ fontSize: 12, marginBottom: 6, color: 'var(--warn)' }}>
-                  ⚠ Download only content you own or have explicit permission to download.
-                  Confirm?
-                </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    className="btn btn-sm btn-primary"
-                    onClick={() => handleDownloadConfirm(video)}
-                  >
-                    I have rights — Download
-                  </button>
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    onClick={() => setDownloadConfirm(null)}
-                  >
-                    Cancel
-                  </button>
-                </div>
+            <div className="track-info">
+              <button className="track-title" onClick={() => onPlay(track)} title={track.title}>
+                {track.title}
+              </button>
+              <div className="track-meta">
+                <span>{track.channel}</span>
+                {track.views && <span> · {track.views}</span>}
               </div>
-            ) : (
-              <div className="result-actions">
-                <button
-                  className="btn btn-sm btn-primary"
-                  onClick={() => onPlay(video)}
-                  title="Play in browser or mpv"
-                >
-                  ▶ Play
-                </button>
-                <button
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => window.open(video.url, '_blank', 'noopener')}
-                  title="Open in browser"
-                >
-                  ↗ Open
-                </button>
-                <button
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => handleDownloadClick(video)}
-                  title="Download (requires permission)"
-                >
-                  ↓ Download
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      ))}
-    </>
-  );
-}
 
-function formatBytes(bytes: number): string {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let idx = 0;
-  while (value >= 1024 && idx < units.length - 1) {
-    value /= 1024;
-    idx++;
-  }
-  const formatted = value >= 10 || idx === 0 ? value.toFixed(0) : value.toFixed(1);
-  return `${formatted} ${units[idx]}`;
+              {downloadConfirm === track.id && (
+                <div className="confirm-bar">
+                  <span>Download only audio you own or have permission to save.</span>
+                  <div className="confirm-bar-actions">
+                    <button className="btn btn-sm btn-primary" onClick={() => handleDownloadConfirm(track)}>
+                      Confirm &amp; Download Audio
+                    </button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => setDownloadConfirm(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {track.duration && <span className="track-duration">{track.duration}</span>}
+
+            <div className="track-actions">
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={() => onPlay(track)}
+                title="Play audio in app"
+              >
+                {active && isPlaying ? 'Playing' : 'Play'}
+              </button>
+              <button
+                className="btn btn-sm btn-ghost"
+                onClick={() => onLaunchMpv(track)}
+                title="Play audio-only in mpv"
+              >
+                mpv
+              </button>
+              <button
+                className="btn btn-sm btn-ghost"
+                onClick={() => setDownloadConfirm(track.id)}
+                title="Download audio only"
+              >
+                ↓ Audio
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }

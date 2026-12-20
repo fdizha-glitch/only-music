@@ -1,12 +1,13 @@
 {
-  "name": "ytfzf-web",
+  "name": "only-music",
   "version": "1.0.0",
-  "description": "Local web UI wrapper for ytfzf",
+  "description": "Only Music — local audio-only music player and web UI wrapper for ytfzf / yt-dlp",
   "private": true,
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
     "build": "npm run build --prefix server && npm run build --prefix client",
     "start": "npm run start --prefix server",
+    "start:lan": "HOST=0.0.0.0 NODE_ENV=production npm run start --prefix server",
     "test": "npm run test --prefix server",
     "install:all": "npm install && npm install --prefix server && npm install --prefix client"
   },

@@ -20,7 +20,7 @@ const uuid_1 = require("uuid");
 const dependency_1 = require("./dependency");
 const validation_1 = require("../utils/validation");
 const MAX_CONCURRENT = parseInt(process.env.MAX_CONCURRENT_DOWNLOADS ?? '2', 10);
-const HISTORY_FILE = path_1.default.join(os_1.default.homedir(), '.ytfzf-web-history.json');
+const HISTORY_FILE = path_1.default.join(os_1.default.homedir(), '.only-music-history.json');
 const MAX_LOG_LINES = 200;
 const MAX_HISTORY = 100;
 class JobQueue {
@@ -158,7 +158,7 @@ class JobQueue {
         }
     }
     resolveOutputDir() {
-        const raw = process.env.DOWNLOAD_DIR ?? '~/Downloads/ytfzf-web';
+        const raw = process.env.DOWNLOAD_DIR ?? '~/Downloads/only-music';
         const expanded = raw.startsWith('~/') ? path_1.default.join(os_1.default.homedir(), raw.slice(2)) : raw;
         fs_1.default.mkdirSync(expanded, { recursive: true });
         return expanded;

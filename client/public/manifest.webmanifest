@@ -1,0 +1,17 @@
+{
+  "name": "Only Music",
+  "short_name": "Only Music",
+  "description": "Audio-only music discovery and player by Fungai Inc.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#1b2138",
+  "icons": [
+    {
+      "src": "/app-icon.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

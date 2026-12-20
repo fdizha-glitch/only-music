@@ -11,6 +11,7 @@ exports.parseYtDlpJsonLines = parseYtDlpJsonLines;
 exports.parseYtfzfJson = parseYtfzfJson;
 exports.parseYtfzfText = parseYtfzfText;
 exports.getStreamUrl = getStreamUrl;
+exports.getAudioUrl = getAudioUrl;
 exports.launchMpv = launchMpv;
 exports.getVideoAudioUrls = getVideoAudioUrls;
 const child_process_1 = require("child_process");
@@ -190,28 +191,33 @@ function parseYtfzfText(raw) {
  * Uses yt-dlp -g with a safe format selector.
  */
 async function getStreamUrl(videoUrl) {
+    return getAudioUrl(videoUrl);
+}
+/**
+ * Extract a direct audio-only stream URL via yt-dlp.
+ */
+async function getAudioUrl(videoUrl) {
     const ytdlp = (0, dependency_1.getBin)('yt-dlp');
-    // Request best single-file mp4 playable in browser
     const args = [
         '-g',
-        '--format', 'best[ext=mp4][protocol=https]/best[ext=mp4]/best[protocol=https]/best',
+        '--format', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
         '--no-playlist',
         '--no-warnings',
         videoUrl,
     ];
-    const output = await runProcess(ytdlp, args, { timeoutMs: 15000 });
+    const output = await runProcess(ytdlp, args, { timeoutMs: 20000 });
     const streamUrl = output.split('\n').find(l => l.startsWith('http'))?.trim();
     if (!streamUrl)
-        throw new Error('Could not extract stream URL');
+        throw new Error('Could not extract audio stream URL');
     return streamUrl;
 }
 /**
- * Launch mpv for the given URL. Fire-and-forget (detached).
+ * Launch mpv in audio-only mode for the given URL. Fire-and-forget (detached).
  */
 function launchMpv(videoUrl) {
     const mpv = (0, dependency_1.getBin)('mpv');
-    // Explicitly safe: no shell, args array only
-    const child = (0, child_process_1.spawn)(mpv, ['--no-terminal', videoUrl], {
+    // Explicitly safe: no shell, args array only, audio-only
+    const child = (0, child_process_1.spawn)(mpv, ['--no-video', '--no-terminal', videoUrl], {
         shell: false,
         detached: true,
         stdio: 'ignore',

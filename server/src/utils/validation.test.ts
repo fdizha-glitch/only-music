@@ -110,16 +110,19 @@ describe('validateMaxResults', () => {
 // ─── validateFormat ───────────────────────────────────────────────────────────
 
 describe('validateFormat', () => {
-  it('maps known format names to yt-dlp format strings', () => {
-    expect(validateFormat('best')).toContain('bestvideo');
-    expect(validateFormat('mp4')).toContain('mp4');
+  it('maps known format names to audio-only yt-dlp format strings', () => {
+    expect(validateFormat('best')).toContain('bestaudio');
+    expect(validateFormat('best')).not.toContain('bestvideo');
+    expect(validateFormat('m4a')).toContain('m4a');
+    expect(validateFormat('mp3')).toContain('mp3');
     expect(validateFormat('audio')).toContain('bestaudio');
-    expect(validateFormat('720p')).toContain('720');
+    expect(validateFormat('flac')).toContain('flac');
   });
 
-  it('defaults to best for unknown formats', () => {
-    expect(validateFormat('unknown-format')).toContain('bestvideo');
-    expect(validateFormat(null)).toContain('bestvideo');
+  it('defaults to audio-only for unknown formats', () => {
+    expect(validateFormat('unknown-format')).toContain('bestaudio');
+    expect(validateFormat('mp4')).toContain('bestaudio');
+    expect(validateFormat(null)).toContain('bestaudio');
   });
 
   it('never allows arbitrary shell strings', () => {

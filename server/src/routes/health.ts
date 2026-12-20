@@ -10,7 +10,7 @@ healthRouter.get('/', async (_req, res) => {
   const deps = await checkDependencies();
   const requiredOk = deps.filter(d => d.required).every(d => d.installed);
 
-  const rawDir = process.env.DOWNLOAD_DIR ?? '~/Downloads/ytfzf-web';
+  const rawDir = process.env.DOWNLOAD_DIR ?? '~/Downloads/only-music';
   const downloadDir = rawDir.startsWith('~/') ? path.join(os.homedir(), rawDir.slice(2)) : rawDir;
 
   const body: HealthResponse = {

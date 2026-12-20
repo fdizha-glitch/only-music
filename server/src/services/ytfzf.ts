@@ -199,29 +199,35 @@ export function parseYtfzfText(raw: string): VideoResult[] {
  * Uses yt-dlp -g with a safe format selector.
  */
 export async function getStreamUrl(videoUrl: string): Promise<string> {
+  return getAudioUrl(videoUrl);
+}
+
+/**
+ * Extract a direct audio-only stream URL via yt-dlp.
+ */
+export async function getAudioUrl(videoUrl: string): Promise<string> {
   const ytdlp = getBin('yt-dlp');
-  // Request best single-file mp4 playable in browser
   const args = [
     '-g',
-    '--format', 'best[ext=mp4][protocol=https]/best[ext=mp4]/best[protocol=https]/best',
+    '--format', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
     '--no-playlist',
     '--no-warnings',
     videoUrl,
   ];
 
-  const output = await runProcess(ytdlp, args, { timeoutMs: 15_000 });
+  const output = await runProcess(ytdlp, args, { timeoutMs: 20_000 });
   const streamUrl = output.split('\n').find(l => l.startsWith('http'))?.trim();
-  if (!streamUrl) throw new Error('Could not extract stream URL');
+  if (!streamUrl) throw new Error('Could not extract audio stream URL');
   return streamUrl;
 }
 
 /**
- * Launch mpv for the given URL. Fire-and-forget (detached).
+ * Launch mpv in audio-only mode for the given URL. Fire-and-forget (detached).
  */
 export function launchMpv(videoUrl: string): void {
   const mpv = getBin('mpv');
-  // Explicitly safe: no shell, args array only
-  const child = spawn(mpv, ['--no-terminal', videoUrl], {
+  // Explicitly safe: no shell, args array only, audio-only
+  const child = spawn(mpv, ['--no-video', '--no-terminal', videoUrl], {
     shell: false,
     detached: true,
     stdio: 'ignore',

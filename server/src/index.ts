@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
+import fs from 'fs';
 import { healthRouter } from './routes/health';
 import { searchRouter } from './routes/search';
 import { playRouter } from './routes/play';
@@ -12,9 +13,21 @@ import { jobQueue } from './services/jobQueue';
 
 const app = express();
 const PORT = parseInt(process.env.PORT ?? '3001', 10);
+const HOST = process.env.HOST ?? '127.0.0.1';
 
 // Middleware
-app.use(cors({ origin: [`http://localhost:${PORT}`, 'http://localhost:5173'] }));
+const allowedOrigins = new Set([
+  `http://localhost:${PORT}`,
+  'http://localhost:5173',
+  `http://127.0.0.1:${PORT}`,
+]);
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.has(origin) || HOST === '0.0.0.0') return callback(null, true);
+    callback(new Error('Not allowed by CORS'));
+  },
+}));
 app.use(express.json({ limit: '10kb' }));
 
 // Request size guard
@@ -36,7 +49,11 @@ app.use('/api/jobs', jobsRouter);
 
 // Serve built client in production; redirect to Vite in dev
 if (process.env.NODE_ENV === 'production') {
-  const clientDist = path.resolve(__dirname, '../../client/dist');
+  const candidates = [
+    path.resolve(__dirname, '../../client/dist'),
+    path.resolve(__dirname, '../../../../client/dist'),
+  ];
+  const clientDist = candidates.find(p => fs.existsSync(path.join(p, 'index.html'))) ?? candidates[1];
   app.use(express.static(clientDist));
   app.get('*', (_req, res) => {
     res.sendFile(path.join(clientDist, 'index.html'));
@@ -54,8 +71,11 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   res.status(500).json({ error: 'Internal server error' });
 });
 
-const server = app.listen(PORT, '127.0.0.1', () => {
-  console.log(`ytfzf-web server running at http://localhost:${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`Only Music server running at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
+  if (HOST === '0.0.0.0') {
+    console.log(`LAN mode enabled — open http://<your-mac-ip>:${PORT} on your phone`);
+  }
   console.log(`Mode: ${process.env.NODE_ENV ?? 'development'}`);
 });
 

@@ -9,6 +9,7 @@ const ALLOWED_URL_PATTERNS = [
   /^https?:\/\/youtu\.be\/[\w-]{11}/,
   /^https?:\/\/(www\.)?youtube\.com\/shorts\/[\w-]{11}/,
   /^https?:\/\/music\.youtube\.com\/watch\?v=[\w-]{11}/,
+  /^https?:\/\/(www\.|music\.)?youtube\.com\/playlist\?list=[\w-]+/,
   /^https?:\/\/[\w.-]+\/videos\/[\w-]+/,        // PeerTube
   /^https?:\/\/odysee\.com\/[\w@:/-]+/,          // Odysee/LBRY
   /^https?:\/\/rumble\.com\/[\w-]+\.html/,        // Rumble
@@ -67,16 +68,16 @@ export function validateMaxResults(value: unknown): number {
 }
 
 export function validateFormat(format: unknown): string {
-  // Only allow safe yt-dlp format strings (no shell metacharacters)
+  // Only allow safe audio-only yt-dlp format strings (no shell metacharacters)
   const ALLOWED_FORMATS: Record<string, string> = {
-    best: 'bestvideo+bestaudio/best',
-    mp4: 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
     audio: 'bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio',
-    '720p': 'bestvideo[height<=720]+bestaudio/best[height<=720]',
-    '480p': 'bestvideo[height<=480]+bestaudio/best[height<=480]',
+    best: 'bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio',
+    mp3: 'bestaudio[ext=mp3]/bestaudio[ext=m4a]/bestaudio',
+    m4a: 'bestaudio[ext=m4a]/bestaudio',
+    flac: 'bestaudio[ext=flac]/bestaudio',
   };
-  const key = typeof format === 'string' ? format.toLowerCase() : 'best';
-  return ALLOWED_FORMATS[key] ?? ALLOWED_FORMATS['best'];
+  const key = typeof format === 'string' ? format.toLowerCase() : 'audio';
+  return ALLOWED_FORMATS[key] ?? ALLOWED_FORMATS['audio'];
 }
 
 export function sanitizePath(inputPath: string): string {

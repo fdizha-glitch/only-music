@@ -1,6 +1,6 @@
-# ytfzf-web
+# Only Music
 
-A local-only web UI wrapper around [`ytfzf`](https://github.com/pystardust/ytfzf) that lets you search, play, and (with permission) download videos through a clean browser interface.
+A local-only, **audio-only** music web player wrapper around [`ytfzf`](https://github.com/pystardust/ytfzf) and `yt-dlp`, featuring a TuneIn-inspired interface and a live Winamp-style LED spectrum analyzer.
 
 > **Legal notice:** This tool is designed for personal use. Download only content you own or have explicit rights/permission to download. No DRM circumvention is included or supported.
 
@@ -92,7 +92,7 @@ npm test
 | Variable                  | Default                    | Description                        |
 |---------------------------|----------------------------|------------------------------------|
 | `PORT`                    | `3001`                     | Backend listen port                |
-| `DOWNLOAD_DIR`            | `~/Downloads/ytfzf-web`    | Where downloads are saved          |
+| `DOWNLOAD_DIR`            | `~/Downloads/only-music`   | Where audio downloads are saved    |
 | `MAX_RESULTS`             | `20`                       | Default search result count (1-50) |
 | `PLAYER_MODE`             | `auto`                     | `browser` / `mpv` / `auto`        |
 | `MAX_CONCURRENT_DOWNLOADS`| `2`                        | Parallel download limit            |

@@ -1,5 +1,5 @@
 /**
- * Typed API client.  All requests go through /api/* (proxied by Vite in dev).
+ * Typed API client. All requests go through /api/* (proxied by Vite in dev).
  */
 
 import type {
@@ -10,6 +10,7 @@ import type {
   JobLogsResponse,
   HealthResponse,
   AppSettings,
+  VideoResult,
 } from 'shared/types';
 
 const BASE = '/api';
@@ -60,10 +61,10 @@ export const api = {
 
 // ─── Settings (localStorage) ──────────────────────────────────────────────────
 
-const SETTINGS_KEY = 'ytfzf-web-settings';
+const SETTINGS_KEY = 'only-music-settings';
 
 const defaultSettings: AppSettings = {
-  downloadDir: '~/Downloads/ytfzf-web',
+  downloadDir: '~/Downloads/only-music',
   maxResults: 20,
   playerMode: 'browser',
 };
@@ -78,4 +79,26 @@ export function loadSettings(): AppSettings {
 
 export function saveSettings(settings: AppSettings): void {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+// ─── Recents (localStorage) ───────────────────────────────────────────────────
+
+const RECENTS_KEY = 'only-music-recents';
+const MAX_RECENTS = 30;
+
+export function loadRecents(): VideoResult[] {
+  try {
+    const raw = localStorage.getItem(RECENTS_KEY);
+    if (raw) return JSON.parse(raw) as VideoResult[];
+  } catch { /* ignore */ }
+  return [];
+}
+
+export function addRecent(track: VideoResult): VideoResult[] {
+  const existing = loadRecents().filter(item => item.url !== track.url);
+  const next = [track, ...existing].slice(0, MAX_RECENTS);
+  try {
+    localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
+  } catch { /* ignore */ }
+  return next;
 }

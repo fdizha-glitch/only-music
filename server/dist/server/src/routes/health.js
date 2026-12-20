@@ -12,7 +12,7 @@ exports.healthRouter = (0, express_1.Router)();
 exports.healthRouter.get('/', async (_req, res) => {
     const deps = await (0, dependency_1.checkDependencies)();
     const requiredOk = deps.filter(d => d.required).every(d => d.installed);
-    const rawDir = process.env.DOWNLOAD_DIR ?? '~/Downloads/ytfzf-web';
+    const rawDir = process.env.DOWNLOAD_DIR ?? '~/Downloads/only-music';
     const downloadDir = rawDir.startsWith('~/') ? path_1.default.join(os_1.default.homedir(), rawDir.slice(2)) : rawDir;
     const body = {
         status: requiredOk ? 'ok' : 'degraded',
