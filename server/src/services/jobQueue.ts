@@ -128,7 +128,7 @@ class JobQueue {
         // Try to find output filename from logs
         const destLine = job.logs.find(l => l.includes('[download] Destination:'));
         if (destLine) {
-          job.outputPath = destLine.replace('[download] Destination:', '').trim();
+          job.outputPath = destLine.slice(destLine.indexOf('[download] Destination:') + '[download] Destination:'.length).trim();
           try {
             const stats = fs.statSync(job.outputPath);
             if (stats.isFile()) {
