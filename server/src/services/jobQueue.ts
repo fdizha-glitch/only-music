@@ -8,6 +8,7 @@
  */
 
 import { spawn } from 'child_process';
+import { createInterface } from 'readline';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -81,75 +82,75 @@ class JobQueue {
     this.runJob(next);
   }
 
-  private runJob(job: Job): void {
+  private async runJob(job: Job): Promise<void> {
     job.status = 'running';
     job.startedAt = new Date().toISOString();
     this.running++;
-
-    const outputDir = this.resolveOutputDir();
-    const outputTemplate = path.join(outputDir, '%(title).100s.%(ext)s');
-
-    const ytdlp = getBin('yt-dlp');
-    // All args in array — no shell interpolation
-    const args = [
-      job.url,
-      '--format', job.format,
-      '--output', outputTemplate,
-      '--no-playlist',
-      '--no-warnings',
-      '--newline',           // Force newline on progress lines (easier to parse)
-      '--progress',
-    ];
-
-    this.appendLog(job, `[start] Downloading: ${job.url}`);
-    this.appendLog(job, `[format] ${job.format}`);
-    this.appendLog(job, `[output] ${outputDir}`);
-
-    const child = spawn(ytdlp, args, {
-      shell: false,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-
-    child.stdout.on('data', (chunk: Buffer) => {
-      for (const line of chunk.toString().split('\n')) {
-        if (line.trim()) this.appendLog(job, line.trim());
-      }
-    });
-    child.stderr.on('data', (chunk: Buffer) => {
-      for (const line of chunk.toString().split('\n')) {
-        if (line.trim()) this.appendLog(job, `[err] ${line.trim()}`);
-      }
-    });
-
-    child.on('close', code => {
-      this.running = Math.max(0, this.running - 1);
-
-      if (code === 0) {
-        // Try to find output filename from logs
-        const destLine = job.logs.find(l => l.includes('[download] Destination:'));
-        if (destLine) {
-          job.outputPath = destLine.replace('[download] Destination:', '').trim();
-          try {
-            const stats = fs.statSync(job.outputPath);
-            if (stats.isFile()) {
-              job.fileSizeBytes = stats.size;
-            }
-          } catch {
-            // Ignore stat failures; path may not exist yet or may be inaccessible.
+    try {
+      const directory = path.resolve(this.resolveOutputDir());
+      const formats = [
+        job.format,
+        'bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best',
+        'bestaudio/best',
+      ];
+      this.appendLog(job, '[output] ' + directory);
+      for (const [index, format] of formats.entries()) {
+        if (!this.active.has(job.id)) return;
+        this.appendLog(job, (index ? '[retry] ' : '[format] ') + format);
+        const result = await this.download(job, directory, format, index);
+        if (!this.active.has(job.id)) return;
+        if (result.code === 0) {
+          const file = result.file;
+          if (!file || path.dirname(file) !== directory || !file.endsWith('.m4a')) {
+            throw new Error('No final M4A path reported by yt-dlp');
           }
+          const stats = fs.statSync(file);
+          if (!stats.isFile() || !stats.size) throw new Error('Empty audio file');
+          job.outputPath = file;
+          job.fileSizeBytes = stats.size;
+          this.finalize(job, 'success');
+          return;
         }
-        this.finalize(job, 'success');
-      } else {
-        this.finalize(job, 'failed', `yt-dlp exited with code ${code}`);
+        const message = result.error || 'yt-dlp exited with code ' + result.code;
+        const retryable = /HTTP Error (403|410|5\d\d)|requested format.*not available|timed out|connection reset/i;
+        if (index === formats.length - 1 || !retryable.test(message)) {
+          throw new Error(message);
+        }
       }
-
-      this.tick(); // Schedule next queued job
-    });
-
-    child.on('error', err => {
-      this.running = Math.max(0, this.running - 1);
-      this.finalize(job, 'failed', err.message);
+    } catch (error) {
+      if (this.active.has(job.id)) this.finalize(job, 'failed', (error as Error).message);
+    } finally {
+      this.running--;
       this.tick();
+    }
+  }
+
+  private download(job: Job, directory: string, format: string, index: number) {
+    return new Promise<{ code: number | null; file?: string; error?: string }>((resolve, reject) => {
+      const args = [
+        '--format', format, '--no-playlist', '--no-overwrites',
+        '--retries', '2', '--fragment-retries', '2', '--abort-on-unavailable-fragments',
+        '--extract-audio', '--audio-format', 'm4a', '--audio-quality', '192K',
+        ...(path.isAbsolute(getBin('ffmpeg')) ? ['--ffmpeg-location', getBin('ffmpeg')] : []),
+        '--output', path.join(directory.replace(/%/g, '%%'), '%(title).100s [%(id)s].%(ext)s'),
+        '--no-simulate', '--print', 'after_move:filepath', '--newline', '--progress',
+      ];
+      if (index === 2) args.push('--check-formats');
+      const child = spawn(getBin('yt-dlp'), [...args, '--', job.url], {
+        shell: false, stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let file: string | undefined;
+      let error: string | undefined;
+      createInterface({ input: child.stdout }).on('line', line => {
+        if (path.isAbsolute(line)) file = line;
+        this.appendLog(job, line);
+      });
+      createInterface({ input: child.stderr }).on('line', line => {
+        if (line.startsWith('ERROR:')) error = line;
+        this.appendLog(job, '[err] ' + line);
+      });
+      child.once('error', reject);
+      child.once('close', code => resolve({ code, file, error }));
     });
   }
 

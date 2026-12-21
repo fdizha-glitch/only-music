@@ -13,6 +13,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.jobQueue = void 0;
 const child_process_1 = require("child_process");
+const readline_1 = require("readline");
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
 const os_1 = __importDefault(require("os"));
@@ -73,72 +74,78 @@ class JobQueue {
             return;
         this.runJob(next);
     }
-    runJob(job) {
+    async runJob(job) {
         job.status = 'running';
         job.startedAt = new Date().toISOString();
         this.running++;
-        const outputDir = this.resolveOutputDir();
-        const outputTemplate = path_1.default.join(outputDir, '%(title).100s.%(ext)s');
-        const ytdlp = (0, dependency_1.getBin)('yt-dlp');
-        // All args in array — no shell interpolation
-        const args = [
-            job.url,
-            '--format', job.format,
-            '--output', outputTemplate,
-            '--no-playlist',
-            '--no-warnings',
-            '--newline', // Force newline on progress lines (easier to parse)
-            '--progress',
-        ];
-        this.appendLog(job, `[start] Downloading: ${job.url}`);
-        this.appendLog(job, `[format] ${job.format}`);
-        this.appendLog(job, `[output] ${outputDir}`);
-        const child = (0, child_process_1.spawn)(ytdlp, args, {
-            shell: false,
-            stdio: ['ignore', 'pipe', 'pipe'],
-        });
-        child.stdout.on('data', (chunk) => {
-            for (const line of chunk.toString().split('\n')) {
-                if (line.trim())
-                    this.appendLog(job, line.trim());
-            }
-        });
-        child.stderr.on('data', (chunk) => {
-            for (const line of chunk.toString().split('\n')) {
-                if (line.trim())
-                    this.appendLog(job, `[err] ${line.trim()}`);
-            }
-        });
-        child.on('close', code => {
-            this.running = Math.max(0, this.running - 1);
-            if (code === 0) {
-                // Try to find output filename from logs
-                const destLine = job.logs.find(l => l.includes('[download] Destination:'));
-                if (destLine) {
-                    job.outputPath = destLine.replace('[download] Destination:', '').trim();
-                    try {
-                        const stats = fs_1.default.statSync(job.outputPath);
-                        if (stats.isFile()) {
-                            job.fileSizeBytes = stats.size;
-                        }
+        try {
+            const directory = path_1.default.resolve(this.resolveOutputDir());
+            const formats = [
+                job.format,
+                'bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best',
+                'bestaudio/best',
+            ];
+            this.appendLog(job, '[output] ' + directory);
+            for (const [index, format] of formats.entries()) {
+                if (!this.active.has(job.id)) return;
+                this.appendLog(job, (index ? '[retry] ' : '[format] ') + format);
+                const result = await this.download(job, directory, format, index);
+                if (!this.active.has(job.id)) return;
+                if (result.code === 0) {
+                    const file = result.file;
+                    if (!file || path_1.default.dirname(file) !== directory || !file.endsWith('.m4a')) {
+                        throw new Error('No final M4A path reported by yt-dlp');
                     }
-                    catch {
-                        // Ignore stat failures; path may not exist yet or may be inaccessible.
-                    }
+                    const stats = fs_1.default.statSync(file);
+                    if (!stats.isFile() || !stats.size) throw new Error('Empty audio file');
+                    job.outputPath = file;
+                    job.fileSizeBytes = stats.size;
+                    this.finalize(job, 'success');
+                    return;
                 }
-                this.finalize(job, 'success');
+                const message = result.error || 'yt-dlp exited with code ' + result.code;
+                const retryable = /HTTP Error (403|410|5\d\d)|requested format.*not available|timed out|connection reset/i;
+                if (index === formats.length - 1 || !retryable.test(message)) {
+                    throw new Error(message);
+                }
             }
-            else {
-                this.finalize(job, 'failed', `yt-dlp exited with code ${code}`);
-            }
-            this.tick(); // Schedule next queued job
-        });
-        child.on('error', err => {
-            this.running = Math.max(0, this.running - 1);
-            this.finalize(job, 'failed', err.message);
+        } catch (error) {
+            if (this.active.has(job.id)) this.finalize(job, 'failed', error.message);
+        } finally {
+            this.running--;
             this.tick();
+        }
+    }
+
+    download(job, directory, format, index) {
+        return new Promise((resolve, reject) => {
+            const args = [
+                '--format', format, '--no-playlist', '--no-overwrites',
+                '--retries', '2', '--fragment-retries', '2', '--abort-on-unavailable-fragments',
+                '--extract-audio', '--audio-format', 'm4a', '--audio-quality', '192K',
+                ...(path_1.default.isAbsolute((0, dependency_1.getBin)('ffmpeg')) ? ['--ffmpeg-location', (0, dependency_1.getBin)('ffmpeg')] : []),
+                '--output', path_1.default.join(directory.replace(/%/g, '%%'), '%(title).100s [%(id)s].%(ext)s'),
+                '--no-simulate', '--print', 'after_move:filepath', '--newline', '--progress',
+            ];
+            if (index === 2) args.push('--check-formats');
+            const child = (0, child_process_1.spawn)((0, dependency_1.getBin)('yt-dlp'), [...args, '--', job.url], {
+                shell: false, stdio: ['ignore', 'pipe', 'pipe'],
+            });
+            let file;
+            let error;
+            (0, readline_1.createInterface)({ input: child.stdout }).on('line', line => {
+                if (path_1.default.isAbsolute(line)) file = line;
+                this.appendLog(job, line);
+            });
+            (0, readline_1.createInterface)({ input: child.stderr }).on('line', line => {
+                if (line.startsWith('ERROR:')) error = line;
+                this.appendLog(job, '[err] ' + line);
+            });
+            child.once('error', reject);
+            child.once('close', code => resolve({ code, file, error }));
         });
     }
+
     finalize(job, status, error) {
         job.status = status;
         job.completedAt = new Date().toISOString();
